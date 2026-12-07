@@ -1,0 +1,85 @@
+
+name: Hapus BS Desember 2026
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  delete-files:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Hapus BS01-BS31 Desember 2026
+        env:
+          GH_TOKEN: ${{ secrets.GH_PAT }}
+        run: |
+          set -e
+
+          REPO="DawSathaporn/BERNOVEM"
+          BRANCH="main"
+          DELETED=0
+          MISSING=0
+
+          echo "=================================="
+          echo "HAPUS BS01-BS31 DESEMBER 2026"
+          echo "Repository: $REPO"
+          echo "Branch: $BRANCH"
+          echo "=================================="
+
+          if [ -z "$GH_TOKEN" ]; then
+            echo "ERROR: GH_PAT belum disetel!"
+            exit 1
+          fi
+
+          gh auth status
+
+          gh api "repos/$REPO" > /dev/null
+
+          for i in $(seq -w 1 31); do
+
+            FILE="BS${i}DESEMBER2026"
+
+            echo ""
+            echo "Memproses: $FILE"
+
+            if ! DATA=$(gh api \
+              "repos/$REPO/contents/$FILE?ref=$BRANCH" 2>&1); then
+              echo "Tidak ditemukan: $FILE"
+              MISSING=$((MISSING + 1))
+              continue
+            fi
+
+            SHA=$(echo "$DATA" | jq -r '.sha')
+
+            if [ -z "$SHA" ] || [ "$SHA" = "null" ]; then
+              echo "SHA tidak tersedia: $FILE"
+              MISSING=$((MISSING + 1))
+              continue
+            fi
+
+            gh api \
+              --method DELETE \
+              "repos/$REPO/contents/$FILE" \
+              -f message="Hapus $FILE" \
+              -f sha="$SHA" \
+              -f branch="$BRANCH"
+
+            echo "BERHASIL DIHAPUS: $FILE"
+            DELETED=$((DELETED + 1))
+
+          done
+
+          echo ""
+          echo "=================================="
+          echo "PROSES SELESAI"
+          echo "Berhasil dihapus: $DELETED"
+          echo "Tidak ditemukan: $MISSING"
+          echo "=================================="
+
+          if [ "$DELETED" -eq 0 ]; then
+            echo "Tidak ada file yang berhasil dihapus!"
+            exit 1
+          fi
